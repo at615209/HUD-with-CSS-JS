@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Ghost | Elite Notification HUD</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@100;400;700&family=Plus+Jakarta+Sans:wght@200;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050505;
+            --accent: #00f2ff;
+            --danger: #ff0055;
+            --success: #00ff66;
+            --warning: #ffcc00;
+            --border: rgba(0, 242, 255, 0.2);
+            --glass: rgba(0, 0, 0, 0.85);
+        }
+
+        * { box-sizing: border-box; cursor: crosshair; }
+
+        body {
+            background: var(--bg);
+            margin: 0;
+            height: 100vh;
+            font-family: 'JetBrains Mono', monospace;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            color: #fff;
+        }
+
+        /* Tactical Background Rain */
+        #bgCanvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0;
+            opacity: 0.15;
+            filter: contrast(1.2);
+        }
+
+        /* Button Menu - Left Aligned for a HUD feel */
+        .hud-menu {
+            position: relative;
+            z-index: 10;
+            margin-left: 10vw;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            border-left: 1px solid var(--border);
+            padding-left: 20px;
+        }
+
+        .hud-btn {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.4);
+            font-family: 'JetBrains Mono', monospace;
+            text-align: left;
+            font-size: 11px;
+            letter-spacing: 2px;
+            padding: 10px;
+            width: 200px;
+            transition: 0.3s;
+            position: relative;
+        }
+
+        .hud-btn:hover {
+            color: var(--accent);
+            padding-left: 25px;
+        }
+
+        .hud-btn:hover::before {
+            content: '>>';
+            position: absolute;
+            left: 0;
+            color: var(--accent);
+            animation: blink 0.5s infinite;
+        }
+
+        /* Right Aligned Notification Engine */
+        .notif-viewport {
+            position: fixed;
+            right: 8vw;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 380px;
+            height: 600px;
+            pointer-events: none;
+        }
+
+        .card-ghost {
+            position: absolute;
+            width: 100%;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            padding: 0;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(30px) skewX(-2deg);
+            transition: all 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+            box-shadow: -20px 0 60px rgba(0, 242, 255, 0.05);
+            clip-path: polygon(0 0, 100% 0, 100% 85%, 85% 100%, 0 100%);
+        }
+
+        /* Trigger Logic */
+        .hud-btn:nth-child(1):hover ~ .notif-viewport #card-1,
+        .hud-btn:nth-child(2):hover ~ .notif-viewport #card-2,
+        .hud-btn:nth-child(3):hover ~ .notif-viewport #card-3,
+        .hud-btn:nth-child(4):hover ~ .notif-viewport #card-4,
+        .hud-btn:nth-child(5):hover ~ .notif-viewport #card-5 {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0) skewX(0deg);
+            animation: glitch 0.3s ease;
+        }
+
+        /* Card Content Design */
+        .card-header {
+            background: var(--border);
+            padding: 8px 15px;
+            font-size: 10px;
+            display: flex;
+            justify-content: space-between;
+            color: var(--accent);
+        }
+
+        .card-body {
+            padding: 25px;
+        }
+
+        .card-body h2 {
+            margin: 0 0 10px 0;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 200;
+            font-size: 26px;
+            letter-spacing: -1px;
+        }
+
+        .card-body p {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.6);
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        /* Data Visualizers */
+        .hex-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .hex-stat {
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 10px;
+            text-align: center;
+        }
+
+        .hex-stat span { font-size: 9px; display: block; opacity: 0.5; }
+        .hex-stat b { font-size: 14px; color: var(--accent); }
+
+        /* Glitch Animation */
+        @keyframes glitch {
+            0% { clip-path: inset(50% 0 30% 0); transform: translateX(-5px); }
+            20% { clip-path: inset(10% 0 60% 0); transform: translateX(5px); }
+            40% { clip-path: inset(40% 0 10% 0); transform: translateX(-2px); }
+            60% { clip-path: inset(80% 0 5% 0); transform: translateX(2px); }
+            100% { clip-path: none; transform: translateX(0); }
+        }
+
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* Variant Colors */
+        .danger { --accent: var(--danger); --border: rgba(255, 0, 85, 0.3); }
+        .success { --accent: var(--success); --border: rgba(0, 255, 102, 0.3); }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+
+    <div class="hud-menu">
+        <button class="hud-btn">01.BIOMETRIC_LOCK</button>
+        <button class="hud-btn">02.GLOBAL_PULSE</button>
+        <button class="hud-btn danger">03.THERMAL_BREACH</button>
+        <button class="hud-btn success">04.NEURAL_SYNC</button>
+        <button class="hud-btn">05.SAT_COMMS</button>
+
+        <div class="notif-viewport">
+            <div class="card-ghost" id="card-1">
+                <div class="card-header"><span>STATUS: SECURE</span><span>ID: 88-X</span></div>
+                <div class="card-body">
+                    <h2>Retinal Scan</h2>
+                    <p>Identity confirmed. Decrypting personal workspace environment...</p>
+                    <div class="hex-grid">
+                        <div class="hex-stat"><span>MATCH</span><b>99.9%</b></div>
+                        <div class="hex-stat"><span>TIME</span><b>0.4s</b></div>
+                        <div class="hex-stat"><span>ZONE</span><b>NY-1</b></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-ghost" id="card-2">
+                <div class="card-header"><span>NETWORK: ACTIVE</span><span>LIVE FEED</span></div>
+                <div class="card-body">
+                    <h2>Market Flow</h2>
+                    <p>Aggregate assets shifted by <span style="color:var(--success)">+4.2%</span> in the last cycle.</p>
+                    <div style="height: 60px; border-bottom: 1px solid var(--accent); margin-top: 15px; position:relative; overflow:hidden;">
+                        <svg viewBox="0 0 100 20" style="stroke: var(--accent); fill:none;">
+                            <polyline points="0,20 20,10 40,15 60,5 80,12 100,2" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-ghost danger" id="card-3">
+                <div class="card-header"><span>WARNING</span><span>CRITICAL</span></div>
+                <div class="card-body">
+                    <h2>Thermal Overflow</h2>
+                    <p>Core 4 temperature exceeds safety threshold (104°C). Venting initiated.</p>
+                    <div style="margin-top:20px; font-family:'Plus Jakarta Sans'; font-size:40px; font-weight:800; color:var(--danger)">
+                        104.2°
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-ghost success" id="card-4">
+                <div class="card-header"><span>NEURAL LINK</span><span>STABLE</span></div>
+                <div class="card-body">
+                    <h2>Synaptic Sync</h2>
+                    <p>Brain-machine interface optimization complete. Latency reduced to 2ms.</p>
+                </div>
+            </div>
+
+             <div class="card-ghost" id="card-5">
+                <div class="card-header"><span>SATELLITE</span><span>ORBIT: 4B</span></div>
+                <div class="card-body">
+                    <h2>Comms Link</h2>
+                    <p>Inter-orbital communication relay established via Starlink 772.</p>
+                    <div style="margin-top:15px; border:1px dashed var(--border); padding:10px; font-size:10px;">
+                        LAT: 40.7128° N <br> LNG: 74.0060° W
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, columns;
+        const fontSize = 10;
+        const chars = "01010101ABCDEFHIJKLMNOPQRSTUVWXYZ";
+        let drops = [];
+
+        function init() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            columns = Math.floor(width / fontSize);
+            drops = new Array(columns).fill(1);
+        }
+
+        function draw() {
+            ctx.fillStyle = "rgba(5, 5, 5, 0.1)";
+            ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = "#00f2ff";
+            ctx.font = fontSize + "px JetBrains Mono";
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars.charAt(Math.floor(Math.random() * chars.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            }
+        }
+
+        window.addEventListener('resize', init);
+        init();
+        setInterval(draw, 33);
+    </script>
+</body>
+</html>
